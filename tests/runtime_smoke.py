@@ -60,6 +60,11 @@ class Instance:
         return response.json() if response.content else None
 
     def install_desktop(self, token):
+        lock_errors = (
+            "Could not get lock", "Unable to lock",
+            "Another apt/dpkg process is using the package manager.",
+            "另一个 apt/dpkg 进程正在占用软件包管理器",
+        )
         for attempt in range(12):
             busy = False
             success = False
@@ -76,7 +81,7 @@ class Instance:
                     message = event.get("log", "")
                     if message:
                         print(message, flush=True)
-                        if "Could not get lock" in message or "Unable to lock" in message:
+                        if any(error in message for error in lock_errors):
                             busy = True
                     if event.get("done"):
                         success = event.get("success")
