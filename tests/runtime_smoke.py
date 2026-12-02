@@ -123,10 +123,12 @@ def verify(app, desktop):
     print("Wizard password verified, admin created, password changed and native login succeeded.", flush=True)
 
     print("Fresh desktop state:", app.api("desktop/status", token=token2)["setup_state"], flush=True)
+    for directory in ("Desktop", "Documents", "Downloads"):
+        docker("exec", app.name, "sh", "-c", 'printf smoke > "$1"', "sh", "/root/" + directory + "/octop-smoke.txt")
     if desktop:
         app.install_desktop(token2)
-    for directory in ("Desktop", "Documents", "Downloads"):
-        docker("exec", app.name, "touch", "/root/" + directory + "/octop-smoke.txt")
+        docker("exec", "-e", "DISPLAY=:99", app.name, "xfce4-terminal", "--disable-server",
+               "-x", "sh", "-c", "printf gui > /root/Desktop/octop-gui-smoke.txt")
     app.remove()
     app.start()
     login2 = app.api("auth/login", {"username": username, "password": password2})
@@ -134,13 +136,13 @@ def verify(app, desktop):
     assert me["id"] == identity["id"]
     assert not app.api("setup/status")["setup_required"]
     for directory in ("Desktop", "Documents", "Downloads"):
-        docker("exec", app.name, "test", "-f", "/root/" + directory + "/octop-smoke.txt")
+        assert docker("exec", app.name, "cat", "/root/" + directory + "/octop-smoke.txt") == "smoke"
     print("Recreated container retained the account and three desktop user folders.", flush=True)
     state = app.api("desktop/status", token=login2["access_token"])["setup_state"]
     print("Recreated desktop state:", state, flush=True)
     if desktop:
         app.install_desktop(login2["access_token"])
-        docker("exec", app.name, "test", "-f", "/root/Desktop/octop-smoke.txt")
+        assert docker("exec", app.name, "cat", "/root/Desktop/octop-gui-smoke.txt") == "gui"
         print("Reinstalled desktop reached ready with the same user file.", flush=True)
 
 

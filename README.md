@@ -16,6 +16,10 @@ Octop 是一个开源、自托管的 AI 助手。它不仅是工具，更是可�
 
 应用将 `/lzcapp/var/data` 挂载到容器的 `/data`。账户、工作区、密钥和模型配置保存在这里。桌面的 Desktop、Documents 和 Downloads 分别保存在 `/lzcapp/var/desktop` 下的同名目录。备份时请保留这两处数据。本包使用独立的应用 ID，在已有 `cloud.lazycat.app.octop` 的设备上安装时会创建独立实例。
 
+### 可选远程桌面
+
+在 Octop 的控制台进入远程桌面，点击安装并启动。容器重建后保留 Desktop、Documents、Downloads 中的文件，但官方镜像需要重新安装桌面系统组件；回到同一页面点击安装即可。如果提示 APT 正在被占用，等待容器的初始化任务完成后重试。安装需要能访问 Debian 软件源。
+
 ## 更新与送审
 
 工作流每天北京时间 12:37 检查上游稳定标签 `vX.Y.Z`。发现新版本后，它会从 `ghcr.io/tencentcloud/octop:<版本>` 解析 Linux amd64 镜像摘要，转存到懒猫官方仓库，用转存返回的镜像地址构建 LPK，并使用对应 GitHub Release 的更新说明提交商店审核。打包后，统一工作流将版本与审核记录写回仓库，并在 GitHub Releases 中提供 LPK。
@@ -33,5 +37,7 @@ Octop 是一个开源、自托管的 AI 助手。它不仅是工具，更是可�
 node --test tests/*.test.*
 lazycat-action run --operation check --config lazycat-action.yml --dry-run
 ```
+
+使用已转存的镜像，可以运行 `python3 tests/runtime_smoke.py`，在临时 Docker 容器中验证向导建号、登录、改密及重建后读取账号和文件。加上 `--desktop` 会实际安装桌面组件，耗时取决于软件源下载速度。
 
 正式打包时，lazycat-action 先更新 Manifest 中的镜像地址，再运行打包检查。检查会验证镜像来自 `registry.lazycat.cloud`，并逐个确认 Manifest 引用的注入脚本已打入 `content` 目录。已转存镜像的适配仓库也可以在本地执行 `lzc-cli project build`。
