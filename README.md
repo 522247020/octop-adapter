@@ -1,0 +1,37 @@
+# Octop 懒猫微服适配器
+
+Octop 是一个开源、自托管的 AI 助手。它不仅是工具，更是可并行运作的数字生命体。通过多 Agent 架构，它为团队、家庭和个人构建了既独立又协作的智能环境。
+
+本仓库为懒猫微服应用 `cloud.lazycat.app.octop1` 构建 Linux amd64 安装包。应用和容器镜像由 [TencentCloud/Octop](https://github.com/TencentCloud/Octop) 提供。
+
+## 首次使用
+
+1. 首次安装后，由微服管理员在 Octop 容器中读取 `/data/.octop/octop-login.txt`，在应用的设置向导中输入口令，创建第一个 Octop 管理员账号。
+2. 使用 Octop 原生账号登录。微服会为当前微服用户记住首次创建或成功登录的账号和密码。下次打开登录页时会自动填充，成功修改密码后也会更新记录。Octop 默认启用滑块验证，需要你拖动滑块完成验证，登录按钮启用后才会自动提交。团队成员可以使用各自的 Octop 账号。
+3. 在 Octop 设置中配置模型供应商和该供应商所需的凭据，再创建 Agent 并开始对话。
+
+网页选择附件时，可以从本机或懒猫网盘选取文件。
+
+应用入口、首次设置向导、健康接口和网盘文件桥均使用微服鉴权。网盘操作沿用当前用户在网盘中的读写权限。
+
+应用将 `/lzcapp/var/data` 挂载到容器的 `/data`。账户、工作区、密钥和模型配置保存在这里。桌面的 Desktop、Documents 和 Downloads 分别保存在 `/lzcapp/var/desktop` 下的同名目录。备份时请保留这两处数据。本包使用独立的应用 ID，在已有 `cloud.lazycat.app.octop` 的设备上安装时会创建独立实例。
+
+## 更新与送审
+
+工作流每天北京时间 12:37 检查上游稳定标签 `vX.Y.Z`。发现新版本后，它会从 `ghcr.io/tencentcloud/octop:<版本>` 解析 Linux amd64 镜像摘要，转存到懒猫官方仓库，用转存返回的镜像地址构建 LPK，并使用对应 GitHub Release 的更新说明提交商店审核。打包后，统一工作流将版本与审核记录写回仓库，并在 GitHub Releases 中提供 LPK。
+
+推送适配配置会运行测试和 dry-run。在 **Actions → Update Octop for LazyCat → Run workflow** 中，保留 `dry-run` 可检查候选版本；取消勾选可执行正式流程。修复曾被拒审的版本后，同时取消 `dry-run` 并勾选 `retry-rejected`，可为同一上游版本生成新的应用修订版。
+
+正式流程通过 `secrets: inherit` 使用组织 Secret `LZC_API_TOKEN`。该 Secret 须授权给适配仓库，其开发者账号须有 `cloud.lazycat.app.octop1` 的权限。仓库需要允许 Actions 写入版本文件、状态锁及 Release。商店使用已有应用档案。
+
+## 本地验证
+
+在仓库根目录运行以下命令。Python 检查依赖 PyYAML，浏览器注入测试使用 Node.js。
+
+```bash
+/usr/bin/python3 -B -m unittest discover -s tests -p 'test_*.py'
+node --test tests/*.test.*
+lazycat-action run --operation check --config lazycat-action.yml --dry-run
+```
+
+正式打包时，lazycat-action 先更新 Manifest 中的镜像地址，再运行打包检查。检查会验证镜像来自 `registry.lazycat.cloud`，并逐个确认 Manifest 引用的注入脚本已打入 `content` 目录。已转存镜像的适配仓库也可以在本地执行 `lzc-cli project build`。

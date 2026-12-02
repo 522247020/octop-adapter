@@ -1,0 +1,62 @@
+name: Update Octop for LazyCat
+run-name: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry-run)) && 'Octop · 检查更新' || 'Octop · 构建并送审' }}
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/update.yml
+      - lazycat-action.yml
+      - lzc-build.yml
+      - lzc-manifest.yml
+      - package.yml
+      - icon.png
+      - content/**
+      - scripts/**
+      - tests/**
+  schedule:
+    - cron: '37 4 * * *'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 仅检查版本。取消勾选后，发现新版本时将转存镜像、打包并送审。
+        type: boolean
+        default: true
+      retry-rejected:
+        description: 修复适配后，取消仅检查并勾选此项，重新打包和送审此前被拒的版本。
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: octop1-lazycat-update
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify Octop adapter
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check package configuration
+        run: /usr/bin/python3 -B -m unittest discover -s tests -p 'test_*.py'
+      - name: Check browser integration
+        run: node --test tests/*.test.*
+
+  update:
+    needs: verify
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: lazycat-adapter/lazycat-action/.github/workflows/lazycat.yml@v1
+    with:
+      config: lazycat-action.yml
+      operation: auto
+      runner: ubuntu-24.04
+      dry-run: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry-run) }}
+      retry-rejected: ${{ github.event_name == 'workflow_dispatch' && inputs.retry-rejected }}
+    secrets: inherit

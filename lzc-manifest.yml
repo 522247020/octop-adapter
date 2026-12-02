@@ -1,0 +1,87 @@
+application:
+  subdomain: octop1
+  routes:
+    - /=http://octop:8088/
+  injects:
+    - id: octop-setup-admin
+      'on': request
+      auth_required: true
+      when:
+        - /api/setup/*
+      do:
+        - src: file:///lzcapp/pkg/content/setup-access.js
+    - id: octop-password-request
+      'on': request
+      auth_required: true
+      when:
+        - /api/setup/initial-admin
+        - /api/auth/login
+        - /api/auth/change-password
+      do:
+        - src: file:///lzcapp/pkg/content/auth-request.js
+    - id: octop-password-response
+      'on': response
+      auth_required: true
+      when:
+        - /api/setup/initial-admin
+        - /api/auth/login
+        - /api/auth/change-password
+      do:
+        - src: file:///lzcapp/pkg/content/auth-response.js
+    - id: octop-password-login
+      'on': browser
+      auth_required: true
+      when:
+        - /login
+      do:
+        - src: file:///lzcapp/pkg/content/auth-login.js
+    - id: lazycat-file-bridge
+      'on': request
+      auth_required: true
+      when:
+        - /__lazycat_file_bridge/*
+      do:
+        - src: file:///lzcapp/pkg/content/lazycat-injects/file-bridge.js
+          params:
+            appDomain: '{{ .S.AppDomain }}'
+            boxDomain: '{{ .S.BoxDomain }}'
+    - id: open-save-chooser
+      'on': browser
+      auth_required: true
+      when:
+        - /*
+      do:
+        - src: file:///lzcapp/pkg/content/lazycat-injects/lzc-file-chooser-inject.js
+          params:
+            locale: auto
+            diskRoot: /_lzc/files/home
+            fileBridgeRoot: /__lazycat_file_bridge
+            hooks:
+              fileSystemAccess: true
+              fileInput: true
+              downloadAnchor: true
+services:
+  octop:
+    # upstream: ghcr.io/tencentcloud/octop:1.0.2@sha256:3aefe7ec20b8e6c25569d1d8ad1775602e4a0ff7a4b6f1353cc68192b86e7398
+    image: registry.lazycat.cloud/peter/tencentcloud/octop:a92cbcffae1cad81
+    environment:
+      - HOME=/data
+      - OCTOP_HOME=/data/.octop
+      - OCTOP_REQUIRE_SETUP_PASSWORD=true
+      - OCTOP_BIND_HOST=0.0.0.0
+      - OCTOP_PORT=8088
+    binds:
+      - /lzcapp/var/data:/data
+      - /lzcapp/var/desktop/Desktop:/root/Desktop
+      - /lzcapp/var/desktop/Documents:/root/Documents
+      - /lzcapp/var/desktop/Downloads:/root/Downloads
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8088/api/health
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3

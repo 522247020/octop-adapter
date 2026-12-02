@@ -1,0 +1,4 @@
+.lazycat-action/
+dist/
+*.lpk
+__pycache__/
