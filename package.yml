@@ -1,6 +1,6 @@
 package: cloud.lazycat.app.octop1
 # The store listing has no release yet. The first build takes the upstream version.
-version: 1.0.2
+version: 1.0.3
 name: Octop
 description: Octop 是一个开源、自托管的 AI 助手。它不仅是工具，更是可并行运作的数字生命体。通过多 Agent 架构，它为团队、家庭和个人构建了既独立又协作的智能环境。
 homepage: https://github.com/TencentCloud/Octop
