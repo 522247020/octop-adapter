@@ -108,8 +108,11 @@ def verify(app, desktop):
     app.start()
     status = app.api("setup/status")
     assert status["wizard_password_required"] and status["wizard_password_exists"]
-    wizard = docker("exec", app.name, "cat", "/data/.octop/octop-login.txt")
-    assert docker("exec", app.name, "stat", "-Lc", "%a", "/data/octop-login.txt") == "600"
+    wizard_path = status["wizard_password_path"]
+    assert wizard_path == "/data/octop-login.txt"
+    assert docker("exec", app.name, "readlink", "-f", wizard_path) == "/data/.octop/octop-login.txt"
+    wizard = docker("exec", app.name, "cat", wizard_path)
+    assert docker("exec", app.name, "stat", "-Lc", "%a", wizard_path) == "600"
     if not status["database_bound"]:
         app.api("setup/database", {"driver": "sqlite"})
     app.api("setup/begin", {}, expected=403)

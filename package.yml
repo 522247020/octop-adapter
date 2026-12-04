@@ -16,11 +16,11 @@ locales:
     name: Octop
     description: Octop 是一个开源、自托管的 AI 助手。它不仅是工具，更是可并行运作的数字生命体。通过多 Agent 架构，它为团队、家庭和个人构建了既独立又协作的智能环境。
     usage: |
-      首次安装时，请微服管理员从 Octop 容器的 /data/.octop/octop-login.txt 获取向导口令，打开应用并创建第一个管理员账号。
+      首次安装时，请微服管理员从 Octop 容器的 /data/octop-login.txt 获取向导口令，打开应用并创建第一个管理员账号。
       使用 Octop 账号登录后，在设置中配置模型供应商。微服按用户保存成功登录的凭据。再次登录时会自动填充，启用滑块验证时请完成验证。
   en-US:
     name: Octop
     description: Octop is an open-source, self-hosted AI assistant. Its agents can work independently or collaborate in parallel for teams, families, and individuals.
     usage: |
-      On first installation, the microserver administrator can read the setup password from /data/.octop/octop-login.txt in the Octop container. Open the app and follow the wizard to create the first administrator.
+      On first installation, the microserver administrator can read the setup password from /data/octop-login.txt in the Octop container. Open the app and follow the wizard to create the first administrator.
       Sign in with an Octop account and configure a model provider in Settings. LazyCat remembers successful sign-ins per user. On subsequent sign-ins, complete the slider challenge if enabled.
