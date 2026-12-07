@@ -1,20 +1,31 @@
-// /login is a BrowserRouter route. Its React controls can mount after the inject.
-function onLogin() {
-  return ctx.safe_uid && window.isSecureContext && location.host === ctx.request.host &&
-    location.pathname === '/login' && window.self === window.top;
-}
-if (!onLogin()) return;
+// The app shell at "/" reaches /login with a client-side navigate when there
+// is no token, so this inject lives on the shell too and waits for the route.
+if (!ctx.safe_uid || !window.isSecureContext || location.host !== ctx.request.host ||
+    window.self !== window.top) return;
 
+const GUARD = '__lzcOctopLoginFill';
+if (window[GUARD]) return;
+window[GUARD] = true;
+
+function onLogin() {
+  return location.pathname === '/login';
+}
+
+// The Octop 1.0.2 login card renders its inputs without name/type, so locate
+// the two native fields by role inside the card identified by the logo.
 function nativeControls() {
   const logo = document.querySelector(
     '#root img[alt="Octop"][src="/logo_horizontal_dark.png"], #root img[alt="Octop"][src="/logo_horizontal_white.png"]'
   );
   const card = logo?.parentElement;
   if (!card?.querySelector('[data-testid="login-forgot-password-toggle"]')) return;
-  const username = card.querySelector('input.octop-input[type="text"]');
-  const password = card.querySelector('input.octop-input[type="password"]');
-  const submit = card.querySelector('button.octop-btn-primary');
-  if (username && password && submit) return { username, password, submit };
+  // 1.0.2 renders the username input without type/name, so match the two
+  // native fields by their DOM role rather than attributes that are absent.
+  const username = card.querySelector(
+    'input:not([type="password"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="submit"])'
+  );
+  const password = card.querySelector('input[type="password"]');
+  if (username && password) return { username, password };
 }
 
 function setReactValue(input, value) {
@@ -22,44 +33,54 @@ function setReactValue(input, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-let controls;
-let saved;
+let done = false;
+let busy = false;
+let credential;
+const deadline = Date.now() + 60000;
+
 function stop() {
+  done = true;
+  window[GUARD] = false;
   observer.disconnect();
-  clearTimeout(timeout);
+  clearInterval(timer);
 }
 
 async function update() {
+  if (done || busy) return;
+  busy = true;
   try {
-    if (!onLogin()) return stop();
+    if (!onLogin()) {
+      if (Date.now() > deadline) stop();
+      return;
+    }
     const fields = nativeControls();
-    if (!controls) {
-      if (!fields) return;
-      if (fields.submit.dataset.lzcOctopAttempt || fields.username.value || fields.password.value) return stop();
-      fields.submit.dataset.lzcOctopAttempt = '1';
-      controls = fields;
-      const credential = await ctx.persist.get('octop.login.v1');
-      // Navigation, a native rerender or user input may have won the storage read.
-      if (!onLogin() || nativeControls()?.submit !== controls.submit ||
-          controls.username.value || controls.password.value ||
-          !credential?.username || !credential.password) return stop();
-      setReactValue(controls.username, credential.username);
-      setReactValue(controls.password, credential.password);
-      saved = credential;
+    if (!fields) {
+      if (Date.now() > deadline) stop();
+      return;
     }
-    if (!saved) return;
-    if (nativeControls()?.submit !== controls.submit || controls.username.value !== saved.username ||
-        controls.password.value !== saved.password) return stop();
-    // Clicking the native button retains Octop's CAPTCHA, error handling, JWT
-    // storage and redirect. Never retry a rejection or override typed credentials.
-    if (!controls.submit.disabled) {
-      stop();
-      controls.submit.click();
+    // Never overwrite what the user or the browser's password manager filled.
+    if (fields.username.value || fields.password.value) return stop();
+    if (!credential) {
+      const stored = await ctx.persist.get('octop.login.v1');
+      if (done) return;
+      if (!onLogin()) {
+        if (Date.now() > deadline) stop();
+        return;
+      }
+      if (!stored?.username || typeof stored.password !== 'string' || !stored.password) return stop();
+      credential = stored;
     }
-  } catch { stop(); }
+    const current = nativeControls();
+    if (!current) return stop();
+    if (current.username.value || current.password.value) return stop();
+    // Fill only: the user completes the CAPTCHA and clicks the sign-in button.
+    stop();
+    setReactValue(current.username, credential.username);
+    setReactValue(current.password, credential.password);
+  } catch { stop(); } finally { busy = false; }
 }
 
 const observer = new MutationObserver(update);
-const timeout = setTimeout(stop, 120000);
+const timer = setInterval(update, 300);
 observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
 void update();

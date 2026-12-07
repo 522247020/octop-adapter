@@ -17,12 +17,13 @@ try {
   } else {
     const setup = path === '/api/setup/initial-admin' && ctx.status === 201;
     const login = path === '/api/auth/login' && ctx.status === 200;
-    if (!setup && !login) return;
+    const invite = path === '/api/auth/invite/redeem' && ctx.status === 200;
+    if (!setup && !login && !invite) return;
     const result = ctx.body.getJSON();
     if (typeof result?.access_token !== 'string' || !result.access_token ||
         result.mfa_required || result.mfa_token) return;
     if (setup && (result.role !== 'admin' || result.username !== pending.username.trim())) return;
-    if (login && (result.token_type !== 'Bearer' || !result.user?.username)) return;
+    if ((login || invite) && (result.token_type !== 'Bearer' || !result.user?.username)) return;
     id = setup ? result.id : result.user.id;
     if (!Number.isSafeInteger(id) || id < 1) return;
   }

@@ -11,6 +11,7 @@ const runResponse = script('auth-response');
 const login = '/api/auth/login';
 const setup = '/api/setup/initial-admin';
 const rotate = '/api/auth/change-password';
+const invite = '/api/auth/invite/redeem';
 const key = 'octop.login.v1';
 
 function gateway() {
@@ -55,6 +56,24 @@ test('initial admin and login learn credentials in separate platform-user stores
   assert.equal(g.store('teammate').get(key)?.username, staff.username);
   assert.equal(g.store('teammate').get(key)?.password, staff.password);
   assert.doesNotMatch(JSON.stringify([...g.store('teammate')]), /native-access-token/);
+});
+
+test('invite registration learns the new account only after a complete native response', () => {
+  const g = gateway();
+  const newbie = { username: 'newbie', password: 'generated account password' };
+  const newbieUser = { username: 'newbie', id: 5, role: 'user' };
+  const finish = g.start('invitee', invite, newbie);
+  assert.equal(g.store('invitee').size, 0);
+  finish(200, session(newbieUser));
+  assert.equal(g.store('invitee').get(key)?.username, newbie.username);
+  assert.equal(g.store('invitee').get(key)?.password, newbie.password);
+
+  g.start('failed', invite, newbie)(400, { detail: 'invite expired' });
+  g.start('partial', invite, newbie)(200, { token_type: 'Bearer', user: newbieUser });
+  g.start('wrong-type', invite, newbie)(200, { access_token: 'token', token_type: 'Basic', user: newbieUser });
+  assert.equal(g.store('failed').size, 0);
+  assert.equal(g.store('partial').size, 0);
+  assert.equal(g.store('wrong-type').size, 0);
 });
 
 test('reject anonymous, foreign, non-POST, wrong route, malformed, failed or incomplete MFA logins', () => {

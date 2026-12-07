@@ -17,6 +17,7 @@ application:
         - /api/setup/initial-admin
         - /api/auth/login
         - /api/auth/change-password
+        - /api/auth/invite/redeem
       do:
         - src: file:///lzcapp/pkg/content/auth-request.js
     - id: octop-password-response
@@ -26,15 +27,44 @@ application:
         - /api/setup/initial-admin
         - /api/auth/login
         - /api/auth/change-password
+        - /api/auth/invite/redeem
       do:
         - src: file:///lzcapp/pkg/content/auth-response.js
+    - id: octop-setup-password-read
+      'on': request
+      auth_required: true
+      when:
+        - /api/setup/status
+      do:
+        - src: file:///lzcapp/pkg/content/setup-password-read.js
+    - id: octop-setup-password-commit
+      'on': response
+      auth_required: true
+      when:
+        - /api/setup/status
+      do:
+        - src: file:///lzcapp/pkg/content/setup-password-commit.js
     - id: octop-password-login
       'on': browser
       auth_required: true
       when:
-        - /login
+        - /*
       do:
         - src: file:///lzcapp/pkg/content/auth-login.js
+    - id: octop-setup-password-fill
+      'on': browser
+      auth_required: true
+      when:
+        - /*
+      do:
+        - src: file:///lzcapp/pkg/content/setup-password.js
+    - id: octop-account-fill
+      'on': browser
+      auth_required: true
+      when:
+        - /*
+      do:
+        - src: file:///lzcapp/pkg/content/account-fill.js
     - id: lazycat-file-bridge
       'on': request
       auth_required: true

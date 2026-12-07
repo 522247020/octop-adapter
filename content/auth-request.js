@@ -1,7 +1,8 @@
 // Capture one native operation. LazyCat discards ctx.flow after its response.
 const { method, path, host } = ctx.request;
 if (!ctx.safe_uid || method !== 'POST' ||
-    !['/api/setup/initial-admin', '/api/auth/login', '/api/auth/change-password'].includes(path)) return;
+    !['/api/setup/initial-admin', '/api/auth/login', '/api/auth/change-password',
+      '/api/auth/invite/redeem'].includes(path)) return;
 const site = ctx.headers.get('Sec-Fetch-Site');
 if (ctx.headers.get('Origin') !== 'https://' + host || (site && site !== 'same-origin')) return;
 
